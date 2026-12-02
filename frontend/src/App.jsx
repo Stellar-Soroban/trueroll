@@ -28,6 +28,7 @@ import {
 
 const HISTORY_KEY = "trueroll:games";
 const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
+const DICE = [1, 2, 3, 4, 5, 6];
 
 const readHistory = () => {
   try {
@@ -51,6 +52,7 @@ const App = () => {
   const [houseCommitStatus, setHouseCommitStatus] = useState("loading");
   const [settled, setSettled] = useState([]);
   const pollRef = useRef(null);
+  const diceRefs = useRef([]);
 
   const isRolling = phase === "placing" || phase === "revealing";
 
@@ -187,6 +189,26 @@ const App = () => {
     } catch (e) {
       setError(e?.message || "The refund was rejected.");
     }
+  };
+
+  const handleDiceKeyDown = (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const current = guess ? DICE.indexOf(guess) : 0;
+    let next;
+
+    if (step) {
+      next = (current + step + DICE.length) % DICE.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = DICE.length - 1;
+    } else {
+      return;
+    }
+
+    event.preventDefault();
+    setGuess(DICE[next]);
+    diceRefs.current[next]?.focus();
   };
 
   const result =
@@ -362,16 +384,26 @@ const App = () => {
             </div>
 
             {/* Selection Grid */}
-            <div className="dice-grid mb-10">
-              {[1, 2, 3, 4, 5, 6].map((num) => (
+            <div
+              className="dice-grid mb-10"
+              role="radiogroup"
+              aria-label="Pick a number from 1 to 6"
+              onKeyDown={handleDiceKeyDown}
+            >
+              {DICE.map((num, index) => (
                 <button
                   key={num}
+                  ref={(node) => {
+                    diceRefs.current[index] = node;
+                  }}
                   type="button"
+                  role="radio"
                   onClick={() => setGuess(num)}
                   disabled={isRolling}
+                  tabIndex={guess === num || (!guess && num === 1) ? 0 : -1}
                   className={`dice-option ${guess === num ? "selected" : ""} focus-visible`}
                   aria-label={`Select number ${num}`}
-                  aria-pressed={guess === num}
+                  aria-checked={guess === num}
                 >
                   {num}
                 </button>

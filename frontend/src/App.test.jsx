@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 const mockGetGame = vi.fn();
 const mockGetHouseCommit = vi.fn();
@@ -25,6 +26,10 @@ vi.mock("./lib/contract", () => ({
 }));
 
 import App from "./App";
+import * as contract from "./lib/contract";
+import * as freighter from "@stellar/freighter-api";
+
+const ADDRESS = "GABC2345678901234567890123456789012345678901234567890ABCDEFG";
 
 describe("App house commitment loading", () => {
   let resolveCommit;
@@ -122,5 +127,91 @@ describe("App cross-tab history sync", () => {
     localStorage.setItem("trueroll:games", JSON.stringify([99]));
     window.dispatchEvent(new StorageEvent("storage", { key: "trueroll:games" }));
     expect(mockGetGame).not.toHaveBeenCalled();
+  });
+});
+
+describe("App dice picker", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockGetGame.mockReset();
+    contract.getHouseCommit.mockResolvedValue("commit");
+    contract.placeBet.mockReset().mockResolvedValue(1);
+    contract.commitHash.mockReset().mockResolvedValue(new Uint8Array(32));
+    contract.randomSecret.mockReset().mockReturnValue(new Uint8Array(32));
+    freighter.requestAccess.mockReset().mockResolvedValue(ADDRESS);
+    freighter.getPublicKey.mockReset().mockResolvedValue(ADDRESS);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("keeps one tab stop and moves the selection with arrow, Home and End keys", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const group = screen.getByRole("radiogroup", {
+      name: /pick a number from 1 to 6/i,
+    });
+    const one = within(group).getByRole("radio", { name: /select number 1/i });
+    const two = within(group).getByRole("radio", { name: /select number 2/i });
+    const six = within(group).getByRole("radio", { name: /select number 6/i });
+
+    expect(one).toHaveAttribute("tabindex", "0");
+    expect(two).toHaveAttribute("tabindex", "-1");
+    expect(one).toHaveAttribute("aria-checked", "false");
+
+    one.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(two).toHaveAttribute("aria-checked", "true");
+    expect(two).toHaveAttribute("tabindex", "0");
+    expect(two).toHaveFocus();
+    expect(one).toHaveAttribute("tabindex", "-1");
+
+    await user.keyboard("{End}");
+    expect(six).toHaveAttribute("aria-checked", "true");
+    expect(six).toHaveFocus();
+
+    await user.keyboard("{Home}");
+    expect(one).toHaveAttribute("aria-checked", "true");
+    expect(one).toHaveFocus();
+  });
+
+  it("enables Roll after a keyboard selection", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /connect freighter/i }));
+    const group = screen.getByRole("radiogroup");
+    within(group)
+      .getByRole("radio", { name: /select number 1/i })
+      .focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(
+      await screen.findByRole("button", { name: /roll for 125 xlm/i }),
+    ).toBeEnabled();
+  });
+
+  it("disables every radio while a roll is in flight", async () => {
+    contract.placeBet.mockImplementation(() => new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /connect freighter/i }));
+    const group = screen.getByRole("radiogroup");
+    within(group)
+      .getByRole("radio", { name: /select number 1/i })
+      .focus();
+    await user.keyboard("{ArrowRight}");
+
+    await user.click(await screen.findByRole("button", { name: /roll for 125 xlm/i }));
+
+    await waitFor(() => {
+      within(group)
+        .getAllByRole("radio")
+        .forEach((radio) => expect(radio).toBeDisabled());
+    });
   });
 });
