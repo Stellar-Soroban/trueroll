@@ -38,6 +38,18 @@ npm test
 npm run build
 ```
 
+### CI-only checks
+
+The contract job also fails when the release wasm is larger than `WASM_SIZE_LIMIT_BYTES` (262144,
+the Soroban limit), printing the actual and allowed sizes. It runs `cargo audit` against a generated
+`Cargo.lock`; to ignore a reviewed advisory, add `--ignore RUSTSEC-0000-0000` to the audit step and
+link the review in the commit message.
+
+A testnet smoke job runs on `main` and on manual dispatches (`workflow_dispatch`). It deploys a
+throwaway contract with friendbot keys, initializes it, places and reveals one bet, settles it, and
+checks that the 24h refund is still refused early. No repository secrets are needed; a real refund
+cannot complete in a fresh run.
+
 ## Workflow
 
 1. Pick an issue, or open one describing what you want to change.
