@@ -149,6 +149,7 @@ so a game can wait up to about five minutes for the house reveal (see [Troublesh
 
 Issues are labelled by area and difficulty. [CONTRIBUTING.md](CONTRIBUTING.md) covers the workflow.
 New here? Filter for [`good first issue`][gfi] — comment on an issue to claim it, no permission needed.
+Everyone who has landed work is listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 [gfi]: https://github.com/Stellar-Soroban/trueroll/labels/good%20first%20issue
 
