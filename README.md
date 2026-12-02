@@ -82,6 +82,32 @@ The live app is at <https://stellar-soroban.github.io/trueroll/>. The house bot 
 minutes from GitHub Actions and needs the `HOUSE_SECRET` repository secret plus the `CONTRACT_ID`
 and `STELLAR_RPC_URL` repository variables.
 
+## Troubleshooting
+
+### Wallet not detected
+
+- **Symptom:** The connect button displays **Install Freighter** instead of connecting.
+- **Cause:** The [Freighter](https://www.freighter.app/) browser wallet extension is missing or disabled.
+- **Fix:** Install [Freighter](https://www.freighter.app/), create or unlock an account, and reload the page.
+
+### Wrong network
+
+- **Symptom:** Signing or submitting a bet fails with a network or transaction error.
+- **Cause:** Freighter is set to a different Stellar network than `VITE_NETWORK_PASSPHRASE` (which defaults to Stellar Testnet).
+- **Fix:** Switch Freighter to **Testnet** (or set `VITE_NETWORK_PASSPHRASE` in `frontend/.env` to match your target network) and retry.
+
+### Missing contract id
+
+- **Symptom:** The app throws `VITE_CONTRACT_ID is not set. Copy .env.example to .env and fill it in.` when interacting with the contract.
+- **Cause:** `frontend/.env` is missing or `VITE_CONTRACT_ID` is empty.
+- **Fix:** Copy `frontend/.env.example` to `frontend/.env`, set `VITE_CONTRACT_ID` to your deployed contract id, and restart `npm run dev`.
+
+### House reveal delayed
+
+- **Symptom:** A game stays on **Waiting for house reveal** after your player reveal succeeds.
+- **Cause:** The [house bot workflow](.github/workflows/house.yml) runs on a five-minute GitHub Actions schedule and may not have executed yet.
+- **Fix:** Wait up to about five minutes for the next scheduled run (or run `backend/scripts/house.mjs` locally). If the house still has not revealed after 24 hours, you can claim a `refund`.
+
 ## Contract interface
 
 | Function | Arguments | Returns |
@@ -117,7 +143,7 @@ CI runs the same commands plus a wasm release build and a gitleaks scan.
 
 Please report vulnerabilities privately through GitHub's security advisories; see [SECURITY.md](SECURITY.md).
 This is unaudited testnet software. Do not put real funds behind it. The house bot is a scheduled job,
-so a game can wait up to about five minutes for the house reveal.
+so a game can wait up to about five minutes for the house reveal (see [Troubleshooting](#house-reveal-delayed)).
 
 ## Contributing
 
