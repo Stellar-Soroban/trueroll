@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MAX_BET_XLM, MIN_BET_XLM, describeGame, validateBetAmount } from "./bet";
+import {
+  MAX_BET_XLM,
+  MIN_BET_XLM,
+  REFUND_WINDOW_MS,
+  describeGame,
+  formatRefundWait,
+  refundStatus,
+  validateBetAmount,
+} from "./bet";
 
 describe("validateBetAmount", () => {
   it("accepts bets inside the range", () => {
@@ -49,5 +57,33 @@ describe("describeGame", () => {
 
   it("stays quiet when there is no game", () => {
     expect(describeGame(null)).toBe("");
+  });
+});
+
+describe("refundStatus", () => {
+  const createdAt = 1_700_000_000;
+  const eligibleAt = createdAt * 1000 + REFUND_WINDOW_MS;
+
+  it("stays ineligible just under 24 hours", () => {
+    expect(refundStatus({ createdAt }, eligibleAt - 1_000)).toEqual({
+      eligible: false,
+      remainingMs: 1_000,
+    });
+  });
+
+  it("becomes eligible at and just over 24 hours", () => {
+    expect(refundStatus({ createdAt }, eligibleAt)).toEqual({
+      eligible: true,
+      remainingMs: 0,
+    });
+    expect(refundStatus({ createdAt }, eligibleAt + 1_000)).toEqual({
+      eligible: true,
+      remainingMs: 0,
+    });
+  });
+
+  it("formats the remaining wait", () => {
+    expect(formatRefundWait(3 * 60 * 60 * 1000 + 12 * 60 * 1000)).toBe("3h 12m");
+    expect(formatRefundWait(45 * 60 * 1000)).toBe("45m");
   });
 });

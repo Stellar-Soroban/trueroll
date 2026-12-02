@@ -12,7 +12,12 @@ import {
 } from "lucide-react";
 import { signTransaction } from "@stellar/freighter-api";
 import WalletButton from "./components/WalletButton";
-import { describeGame, validateBetAmount } from "./lib/bet";
+import {
+  describeGame,
+  formatRefundWait,
+  refundStatus,
+  validateBetAmount,
+} from "./lib/bet";
 import {
   CONTRACT_ID,
   NETWORK_PASSPHRASE,
@@ -258,6 +263,7 @@ const App = () => {
   );
 
   const waitingForHouse = game?.status === "WaitingForHouseReveal";
+  const refundInfo = waitingForHouse ? refundStatus(game) : null;
   const canPlay = Boolean(address && guess && houseCommit && !isRolling);
 
   return (
@@ -546,15 +552,21 @@ const App = () => {
                   <p className="text-[10px] text-muted font-medium">
                     Your secret is on chain and the house secret was committed before you
                     bet. The house bot settles games on a schedule; you can reclaim the
-                    bet after 24 hours.
+                    bet once 24 hours have passed.
                   </p>
-                  <button
-                    type="button"
-                    onClick={handleRefund}
-                    className="text-[10px] font-black uppercase tracking-widest text-secondary hover:underline"
-                  >
-                    Claim refund (after 24h)
-                  </button>
+                  {refundInfo.eligible ? (
+                    <button
+                      type="button"
+                      onClick={handleRefund}
+                      className="text-[10px] font-black uppercase tracking-widest text-secondary hover:underline"
+                    >
+                      Claim refund
+                    </button>
+                  ) : (
+                    <p className="text-[10px] font-bold text-muted">
+                      Refund available in {formatRefundWait(refundInfo.remainingMs)}
+                    </p>
+                  )}
                 </div>
               )}
 
