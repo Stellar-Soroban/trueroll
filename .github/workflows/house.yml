@@ -30,8 +30,38 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
       - name: Reveal ready games
-        run: node scripts/house.mjs
+        run: node scripts/house.mjs 2>&1 | tee house-bot.log
         env:
           CONTRACT_ID: ${{ vars.CONTRACT_ID }}
           HOUSE_SECRET: ${{ secrets.HOUSE_SECRET }}
           STELLAR_RPC_URL: ${{ vars.STELLAR_RPC_URL }}
+          HOUSE_COMMIT_MAX_AGE_SECS: ${{ vars.HOUSE_COMMIT_MAX_AGE_SECS }}
+      - name: Alert on failure
+        if: failure()
+        env:
+          WEBHOOK_URL: ${{ secrets.HOUSE_ALERT_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          error=$(tail -n 20 house-bot.log 2>/dev/null || echo "see the failed step")
+          {
+            echo "## House bot run failed"
+            echo ""
+            echo "Run: $RUN_URL"
+            echo ""
+            echo '```'
+            echo "$error"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::House bot failed and HOUSE_ALERT_WEBHOOK is not set."
+            exit 1
+          fi
+          payload=$(jq -n \
+            --arg text "House bot run failed" \
+            --arg url "$RUN_URL" \
+            --arg error "$error" \
+            '{text: ($text + "\n" + $url + "\n" + $error), content: ($text + "\n" + $url + "\n" + $error)}')
+          curl --fail --silent --show-error \
+            -H "Content-Type: application/json" \
+            -d "$payload" \
+            "$WEBHOOK_URL"

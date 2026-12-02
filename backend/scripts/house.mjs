@@ -25,6 +25,9 @@ const CONTRACT_ID = process.env.CONTRACT_ID || "";
 const HOUSE_SECRET = process.env.HOUSE_SECRET || "";
 const MAX_INDEX = 400;
 const WAITING_FOR_HOUSE = 1;
+const MAX_COMMIT_AGE_SECS = Number(
+  process.env.HOUSE_COMMIT_MAX_AGE_SECS || 3600,
+);
 
 const server = new rpc.Server(RPC_URL);
 const contract = new Contract(CONTRACT_ID);
@@ -87,6 +90,35 @@ async function submit(keypair, func, params = []) {
   return result;
 }
 
+// Newest HouseCommitted event age, or a message when the commitment is stale.
+async function staleCommitment() {
+  const latest = await server.getLatestLedger();
+  // Ledgers close about every five seconds; scan twice the allowed age.
+  const window = Math.ceil((MAX_COMMIT_AGE_SECS * 2) / 5);
+  const startLedger = Math.max(1, latest.sequence - window);
+  const { events } = await server.getEvents({
+    startLedger,
+    limit: 1000,
+    filters: [{ type: "contract", contractIds: [CONTRACT_ID] }],
+  });
+
+  let committedAt = 0;
+  for (const event of events) {
+    const name = String(scValToNative(event.topic[0]) ?? "");
+    if (name !== "house_committed") continue;
+    committedAt = Math.max(committedAt, Date.parse(event.ledgerClosedAt));
+  }
+
+  const limit = `${MAX_COMMIT_AGE_SECS}s`;
+  if (!committedAt) {
+    return `house commitment is older than ${limit}; no HouseCommitted event in the last ${window} ledgers`;
+  }
+  const age = Math.floor((Date.now() - committedAt) / 1000);
+  return age > MAX_COMMIT_AGE_SECS
+    ? `house commitment is ${age}s old (limit ${limit})`
+    : null;
+}
+
 async function main() {
   if (!CONTRACT_ID) throw new Error("CONTRACT_ID is required");
   if (!HOUSE_SECRET) throw new Error("HOUSE_SECRET is required");
@@ -104,6 +136,14 @@ async function main() {
     await submit(keypair, "house_commit", [house, bytes32(commitFor(0))]);
     console.log("committed index 0; players can bet now");
     return;
+  }
+
+  // Check before rotating, while the old commitment is still the current one.
+  let stale = null;
+  try {
+    stale = await staleCommitment();
+  } catch (error) {
+    console.warn(`staleness check skipped: ${error.message}`);
   }
 
   const count = Number(await simulate("get_game_count"));
@@ -136,6 +176,8 @@ async function main() {
     bytes32(commitFor(currentEntry.index + 1)),
   ]);
   console.log(`revealed ${revealed} game(s); committed index ${currentEntry.index + 1}`);
+  // The commitment is fresh again now, but still alert on the stale run.
+  if (stale) throw new Error(stale);
 }
 
 main().catch((error) => {
