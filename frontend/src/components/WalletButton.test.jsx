@@ -11,7 +11,10 @@ vi.mock("@stellar/freighter-api", () => ({
   getPublicKey: vi.fn(
     async () => "GABC2345678901234567890123456789012345678901234567890ABCDEFG",
   ),
-  getNetworkDetails: vi.fn(async () => ({ network: "TESTNET" })),
+  getNetworkDetails: vi.fn(async () => ({
+    network: "TESTNET",
+    networkPassphrase: "Test SDF Network ; September 2015",
+  })),
 }));
 
 const ADDRESS = "GABC2345678901234567890123456789012345678901234567890ABCDEFG";
@@ -24,6 +27,22 @@ describe("WalletButton", () => {
     await userEvent.click(screen.getByRole("button", { name: /connect freighter/i }));
 
     expect(onConnect).toHaveBeenCalledWith(ADDRESS);
+  });
+
+  it("refuses a wallet on another network without connecting it", async () => {
+    const freighter = await import("@stellar/freighter-api");
+    freighter.getNetworkDetails.mockResolvedValueOnce({
+      network: "PUBLIC",
+      networkPassphrase: "Public Global Stellar Network ; September 2015",
+    });
+    const onConnect = vi.fn();
+    render(<WalletButton address={null} onConnect={onConnect} />);
+
+    await userEvent.click(screen.getByRole("button", { name: /connect freighter/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/mainnet/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/testnet/i);
+    expect(onConnect).not.toHaveBeenCalled();
   });
 
   it("shows the connected address once a wallet is attached", () => {

@@ -15,6 +15,7 @@ import WalletButton from "./components/WalletButton";
 import { describeGame, validateBetAmount } from "./lib/bet";
 import {
   CONTRACT_ID,
+  NETWORK_PASSPHRASE,
   commitHash,
   fromStroops,
   getGame,
@@ -25,6 +26,7 @@ import {
   revealPlayer,
   toStroops,
 } from "./lib/contract";
+import { checkWalletNetwork } from "./lib/wallet-network";
 
 const HISTORY_KEY = "trueroll:games";
 const EXPLORER = "https://stellar.expert/explorer/testnet/contract/";
@@ -133,6 +135,17 @@ const App = () => {
     return () => clearInterval(pollRef.current);
   }, [phase, game, refreshGame]);
 
+  // A wallet can switch networks mid-session: say so instead of "rejected".
+  const signWithNetworkCheck = async (xdr, options) => {
+    try {
+      return await signTransaction(xdr, options);
+    } catch (e) {
+      const mismatch = await checkWalletNetwork(NETWORK_PASSPHRASE);
+      if (mismatch) throw new Error(mismatch, { cause: e });
+      throw e;
+    }
+  };
+
   const handleRoll = async () => {
     if (!guess || !address || isRolling) return;
     const bet = validateBetAmount(betAmount);
@@ -152,7 +165,7 @@ const App = () => {
         amountStroops: toStroops(betAmount),
         guess,
         commit,
-        signTransaction,
+        signTransaction: signWithNetworkCheck,
       });
       if (!gameId) throw new Error("The contract did not return a game id.");
 
@@ -164,7 +177,12 @@ const App = () => {
       );
 
       setPhase("revealing");
-      await revealPlayer({ address, gameId, secret, signTransaction });
+      await revealPlayer({
+        address,
+        gameId,
+        secret,
+        signTransaction: signWithNetworkCheck,
+      });
       const next = await refreshGame(gameId);
       setGame(next);
       setPhase(
@@ -180,7 +198,11 @@ const App = () => {
     if (!game || !address) return;
     setError("");
     try {
-      await refund({ address, gameId: game.id, signTransaction });
+      await refund({
+        address,
+        gameId: game.id,
+        signTransaction: signWithNetworkCheck,
+      });
       const next = await refreshGame(game.id);
       setSettled((prev) =>
         [next, ...prev.filter((item) => item.id !== next.id)].slice(0, 5),
