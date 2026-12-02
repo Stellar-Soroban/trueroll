@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { Wallet, CheckCircle2, AlertTriangle } from "lucide-react";
 import { motion } from "framer-motion";
-import { getPublicKey, isConnected, requestAccess } from "@stellar/freighter-api";
+import {
+  getNetworkDetails,
+  getPublicKey,
+  isConnected,
+  requestAccess,
+} from "@stellar/freighter-api";
+import { NETWORK_PASSPHRASE } from "../lib/contract";
+import { networkMismatch } from "../lib/wallet-network";
 
 const shorten = (address) =>
   address ? `${address.slice(0, 4)}…${address.slice(-4)}` : "";
@@ -26,6 +33,12 @@ const WalletButton = ({ address, onConnect }) => {
       const access = await requestAccess();
       const key = typeof access === "string" ? access : await getPublicKey();
       if (!key) throw new Error("Freighter did not return an address.");
+
+      // Refuse a wallet on another network: signing would fail only after a roll.
+      const details = await getNetworkDetails();
+      const mismatch = networkMismatch(details?.networkPassphrase, NETWORK_PASSPHRASE);
+      if (mismatch) throw new Error(mismatch);
+
       onConnect(key);
     } catch (e) {
       setError(e?.message || "Could not connect to Freighter.");
