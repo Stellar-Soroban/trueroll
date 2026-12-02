@@ -256,7 +256,7 @@ describe("App refund window", () => {
     render(<App />);
 
     await user.click(await screen.findByRole("button", { name: /connect freighter/i }));
-    await user.click(screen.getByRole("button", { name: /select number 1/i }));
+    await user.click(screen.getByRole("radio", { name: /select number 1/i }));
     await user.click(await screen.findByRole("button", { name: /roll for 125 xlm/i }));
     await screen.findByText(/waiting for house reveal/i);
     return user;
