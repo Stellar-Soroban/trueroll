@@ -2,22 +2,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-const mockGetGame = vi.fn();
-const mockGetHouseCommit = vi.fn();
+const { mockGetGame, mockGetHouseCommit } = vi.hoisted(() => ({
+  mockGetGame: vi.fn(),
+  mockGetHouseCommit: vi.fn(),
+}));
 
 vi.mock("@stellar/freighter-api", () => ({
   isConnected: vi.fn(async () => true),
   requestAccess: vi.fn(),
   getPublicKey: vi.fn(),
+  getNetworkDetails: vi.fn(async () => ({
+    networkPassphrase: "Test SDF Network ; September 2015",
+  })),
   signTransaction: vi.fn(),
 }));
 
 vi.mock("./lib/contract", () => ({
   CONTRACT_ID: "CTEST",
+  NETWORK_PASSPHRASE: "Test SDF Network ; September 2015",
   commitHash: vi.fn(),
   fromStroops: (v) => String(Number(v) / 10_000_000),
-  getGame: (...args) => mockGetGame(...args),
-  getHouseCommit: (...args) => mockGetHouseCommit(...args),
+  getGame: mockGetGame,
+  getHouseCommit: mockGetHouseCommit,
   placeBet: vi.fn(),
   randomSecret: vi.fn(),
   refund: vi.fn(),
