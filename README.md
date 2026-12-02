@@ -156,6 +156,4 @@ New here? Filter for [`good first issue`][gfi] — comment on an issue to claim 
 
 MIT, see [LICENSE](LICENSE).
 
-This project started from [LumenRoll](https://github.com/Escelit/LumenRoll) by Escelit, used under the
-MIT License. The code was renamed and rebranded, the game logic and documentation were rewritten, and
-the original copyright notice is kept in `LICENSE`.
+
