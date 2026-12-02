@@ -1,7 +1,9 @@
 const express = require("express");
 const cors = require("cors");
+const { createRateLimiter } = require("./rateLimit");
+const { createRequestLogger } = require("./requestLogger");
 
-function createApp({ contract } = {}) {
+function createApp({ contract, rateLimit, log } = {}) {
   const service = contract || new (require("./services/contract"))();
   const app = express();
 
@@ -14,7 +16,9 @@ function createApp({ contract } = {}) {
     .map((origin) => origin.trim())
     .filter(Boolean);
 
+  app.use(createRequestLogger(log));
   app.use(cors({ origin: allowedOrigins }));
+  app.use("/api", createRateLimiter(rateLimit));
   app.use(express.json());
 
   app.get("/health", (_req, res) => {
@@ -76,8 +80,17 @@ function createApp({ contract } = {}) {
   });
 
   // eslint-disable-next-line no-unused-vars
-  app.use((error, _req, res, _next) => {
-    console.error("Request failed:", error.message);
+  app.use((error, req, res, _next) => {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        requestId: req.id,
+        method: req.method,
+        path: req.path,
+        status: 502,
+        message: error.message,
+      }),
+    );
     res.status(502).json({ error: "The contract could not be read" });
   });
 

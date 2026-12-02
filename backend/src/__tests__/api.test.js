@@ -96,4 +96,35 @@ describe("TrueRoll API", () => {
     expect(res.status).toBe(404);
     expect(res.body.error).toBe("Endpoint not found");
   });
+
+  it("rate limits the public API with a JSON error and Retry-After", async () => {
+    const app = createApp({
+      contract: fakeContract(),
+      rateLimit: { max: 2, windowMs: 60_000 },
+    });
+
+    expect((await request(app).get("/api/house")).status).toBe(200);
+    expect((await request(app).get("/api/house")).status).toBe(200);
+    const res = await request(app).get("/api/house");
+
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBeTruthy();
+    expect(res.headers["retry-after"]).toBeDefined();
+  });
+
+  it("echoes an X-Request-Id and logs one structured line per request", async () => {
+    const log = jest.fn();
+    const res = await request(createApp({ contract: fakeContract(), log })).get("/health");
+    // The logger writes on the response's finish event, just after the body.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(res.headers["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+      requestId: res.headers["x-request-id"],
+      method: "GET",
+      path: "/health",
+      status: 200,
+    });
+  });
 });
