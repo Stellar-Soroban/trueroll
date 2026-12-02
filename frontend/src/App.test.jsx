@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 
 const mockGetGame = vi.fn();
+const mockGetHouseCommit = vi.fn();
 
 vi.mock("@stellar/freighter-api", () => ({
   isConnected: vi.fn(async () => true),
@@ -15,7 +16,7 @@ vi.mock("./lib/contract", () => ({
   commitHash: vi.fn(),
   fromStroops: (v) => String(Number(v) / 10_000_000),
   getGame: (...args) => mockGetGame(...args),
-  getHouseCommit: vi.fn(async () => null),
+  getHouseCommit: (...args) => mockGetHouseCommit(...args),
   placeBet: vi.fn(),
   randomSecret: vi.fn(),
   refund: vi.fn(),
@@ -25,10 +26,46 @@ vi.mock("./lib/contract", () => ({
 
 import App from "./App";
 
+describe("App house commitment loading", () => {
+  let resolveCommit;
+
+  beforeEach(() => {
+    localStorage.clear();
+    mockGetHouseCommit.mockReset();
+    mockGetHouseCommit.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveCommit = resolve;
+        }),
+    );
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it("shows loading until the commitment read resolves empty, then warns", async () => {
+    render(<App />);
+
+    expect(await screen.findByText(/checking the house commitment/i)).toBeInTheDocument();
+    expect(screen.queryByText(/has not committed a secret yet/i)).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveCommit(null);
+    });
+
+    expect(
+      await screen.findByText(/has not committed a secret yet/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/checking the house commitment/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("App cross-tab history sync", () => {
   beforeEach(() => {
     localStorage.clear();
     mockGetGame.mockReset();
+    mockGetHouseCommit.mockResolvedValue(null);
   });
 
   afterEach(() => {

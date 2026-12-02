@@ -48,6 +48,7 @@ const App = () => {
   const [error, setError] = useState("");
   const [game, setGame] = useState(null);
   const [houseCommit, setHouseCommit] = useState(null);
+  const [houseCommitStatus, setHouseCommitStatus] = useState("loading");
   const [settled, setSettled] = useState([]);
   const pollRef = useRef(null);
 
@@ -60,9 +61,21 @@ const App = () => {
   }, []);
 
   useEffect(() => {
+    let active = true;
     getHouseCommit()
-      .then(setHouseCommit)
-      .catch(() => setHouseCommit(null));
+      .then((commit) => {
+        if (!active) return;
+        setHouseCommit(commit);
+        setHouseCommitStatus(commit ? "ready" : "missing");
+      })
+      .catch(() => {
+        if (!active) return;
+        setHouseCommit(null);
+        setHouseCommitStatus("missing");
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Load every game this browser played and resolve its on-chain status,
@@ -447,7 +460,9 @@ const App = () => {
                   </>
                 ) : address ? (
                   guess ? (
-                    houseCommit ? (
+                    houseCommitStatus === "loading" ? (
+                      "CHECKING THE HOUSE COMMITMENT…"
+                    ) : houseCommit ? (
                       `ROLL FOR ${betAmount * 5} XLM`
                     ) : (
                       "HOUSE IS NOT COMMITTED YET"
@@ -604,7 +619,14 @@ const App = () => {
             </div>
           </motion.div>
 
-          {!houseCommit && (
+          {houseCommitStatus === "loading" && (
+            <p className="flex items-center gap-2 text-[10px] font-bold text-muted">
+              <span className="w-3 h-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+              Checking the house commitment…
+            </p>
+          )}
+
+          {houseCommitStatus === "missing" && (
             <p className="flex items-start gap-2 text-[10px] font-bold text-amber-300">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               The house has not committed a secret yet, so betting is paused.
