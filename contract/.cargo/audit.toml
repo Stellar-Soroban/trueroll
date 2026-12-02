@@ -1,0 +1,19 @@
+# Advisory suppressions for the contract crate.
+#
+# Both advisories come from soroban-env-host, which pins them upstream. Neither
+# is reachable in the code we ship: the contract is compiled to wasm32v1-none,
+# where these native backends do not exist.
+
+[advisories]
+ignore = [
+  # crypto-bigint 0.5.5 - timing variability in constant-time helpers.
+  # Reached only through soroban-env-host's host-side crypto; the patched
+  # release needs a soroban-env-host bump we do not control.
+  "RUSTSEC-2026-0387",
+  # curve25519-dalek 4.1.3 - AVX-512 backend arithmetic bug, reached through
+  # ed25519-dalek 2.x in soroban-env-host. On 4.x that backend is only selected
+  # by a nightly build on an AVX-512 host; CI and releases build on stable, and
+  # wasm has no AVX-512. The fix ships in 5.1.0, which needs ed25519-dalek 3,
+  # which soroban-sdk does not use yet.
+  "RUSTSEC-2026-0620",
+]
