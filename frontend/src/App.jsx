@@ -65,22 +65,34 @@ const App = () => {
       .catch(() => setHouseCommit(null));
   }, []);
 
-  // Load every game this browser played and resolve its on-chain status.
+  // Load every game this browser played and resolve its on-chain status,
+  // staying in sync when another tab updates localStorage.
   useEffect(() => {
     let active = true;
-    const ids = readHistory();
-    if (ids.length === 0) {
-      return () => {
-        active = false;
-      };
-    }
-    Promise.all(ids.map((id) => getGame(id).catch(() => null)))
-      .then((loaded) => {
-        if (active) setSettled(loaded.filter(Boolean));
-      })
-      .catch(() => {});
+    const loadHistory = () => {
+      const ids = [...new Set(readHistory())];
+      if (ids.length === 0) {
+        if (active) setSettled([]);
+        return;
+      }
+      Promise.all(ids.map((id) => getGame(id).catch(() => null)))
+        .then((loaded) => {
+          if (active) setSettled(loaded.filter(Boolean));
+        })
+        .catch(() => {});
+    };
+
+    loadHistory();
+
+    const onStorage = (event) => {
+      if (event.key !== HISTORY_KEY && event.key !== null) return;
+      loadHistory();
+    };
+    window.addEventListener("storage", onStorage);
+
     return () => {
       active = false;
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
 
@@ -133,7 +145,7 @@ const App = () => {
       // writing it to storage would leave the preimage readable on disk.
       localStorage.setItem(
         HISTORY_KEY,
-        JSON.stringify([gameId, ...readHistory()].slice(0, 5)),
+        JSON.stringify([...new Set([gameId, ...readHistory()])].slice(0, 5)),
       );
 
       setPhase("revealing");
