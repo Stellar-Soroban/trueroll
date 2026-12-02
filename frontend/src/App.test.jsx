@@ -221,3 +221,69 @@ describe("App dice picker", () => {
     });
   });
 });
+
+describe("App refund window", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockGetGame.mockReset();
+    contract.getHouseCommit.mockResolvedValue("commit");
+    contract.placeBet.mockReset().mockResolvedValue(77);
+    contract.commitHash.mockReset().mockResolvedValue(new Uint8Array(32));
+    contract.randomSecret.mockReset().mockReturnValue(new Uint8Array(32));
+    contract.revealPlayer.mockReset().mockResolvedValue();
+    contract.refund.mockReset().mockResolvedValue();
+    freighter.requestAccess.mockReset().mockResolvedValue(ADDRESS);
+    freighter.getPublicKey.mockReset().mockResolvedValue(ADDRESS);
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  const openWaitingGame = async (createdAt) => {
+    mockGetGame.mockResolvedValue({
+      id: 77,
+      player: ADDRESS,
+      playerGuess: 1,
+      roll: 0,
+      betAmount: 250_000_000,
+      payout: 0,
+      status: "WaitingForHouseReveal",
+      createdAt,
+    });
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole("button", { name: /connect freighter/i }));
+    await user.click(screen.getByRole("button", { name: /select number 1/i }));
+    await user.click(await screen.findByRole("button", { name: /roll for 125 xlm/i }));
+    await screen.findByText(/waiting for house reveal/i);
+    return user;
+  };
+
+  it("shows the remaining wait instead of a refund button before 24 hours", async () => {
+    await openWaitingGame(Math.floor(Date.now() / 1000) - 60 * 60);
+
+    expect(
+      screen.queryByRole("button", { name: /claim refund/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/refund available in 23h/i)).toBeInTheDocument();
+  });
+
+  it("offers a refund that submits after 24 hours", async () => {
+    const user = await openWaitingGame(Math.floor(Date.now() / 1000) - 25 * 60 * 60);
+
+    const button = screen.getByRole("button", { name: /claim refund/i });
+    expect(button).toBeEnabled();
+    await user.click(button);
+
+    await waitFor(() => {
+      expect(contract.refund).toHaveBeenCalledWith({
+        address: ADDRESS,
+        gameId: 77,
+        signTransaction: expect.any(Function),
+      });
+    });
+  });
+});

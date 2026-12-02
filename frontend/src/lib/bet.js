@@ -1,6 +1,7 @@
 export const MIN_BET_XLM = 0.1;
 export const MAX_BET_XLM = 1000;
 export const PAYOUT_MULTIPLIER = 5;
+export const REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Validates a bet typed by the player.
@@ -20,6 +21,20 @@ export function validateBetAmount(value) {
   }
 
   return { ok: true, amount };
+}
+
+/** Whether a game has passed the 24-hour refund window. */
+export function refundStatus(game, now = Date.now()) {
+  const createdAtMs = Number(game?.createdAt ?? 0) * 1000;
+  const remainingMs = Math.max(0, createdAtMs + REFUND_WINDOW_MS - now);
+  return { eligible: remainingMs === 0, remainingMs };
+}
+
+/** Short countdown such as "3h 12m". */
+export function formatRefundWait(ms) {
+  const minutes = Math.ceil(ms / 60_000);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
 
 /** Text announced by screen readers when a game changes state. */
